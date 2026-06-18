@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Dimensions,
   Image,
+  Keyboard,
+  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,6 +15,7 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
@@ -177,12 +180,36 @@ const allPosts = [
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [activeCategory, setActiveCategory] = useState('all');
   const [visibleCount, setVisibleCount] = useState(POSTS_PER_PAGE);
   const [favourites, setFavourites] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState('explore');
   const [searchText, setSearchText] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      const rawHeight = e.endCoordinates.height;
+      // Some Android devices report keyboard height inclusive of the
+      // bottom navigation bar - subtract it so our offset isn't doubled up.
+      const adjusted =
+        Platform.OS === 'android' ? Math.max(rawHeight - insets.bottom, 0) : rawHeight;
+      setKeyboardHeight(adjusted);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const loadFavourites = async () => {
@@ -321,7 +348,10 @@ export default function HomeScreen() {
       {/* Posts Grid */}
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: 110 + insets.bottom },
+        ]}
       >
         {visiblePosts.length === 0 ? (
           <View style={styles.emptyBox}>
@@ -373,13 +403,23 @@ export default function HomeScreen() {
         {!hasMore && visiblePosts.length > 0 && (
           <Text style={styles.allLoadedText}>All posts loaded</Text>
         )}
-
-        <View style={styles.bottomSpace} />
       </ScrollView>
 
-      {/* Floating Search Bar - Bottom Nav ke upar */}
+      {/* Floating Search Bar - bottom offset driven manually by tracked keyboard height,
+          so it always sits just above the keyboard (or above the nav bar when keyboard is closed) */}
       {showSearch && (
-        <View style={styles.floatingSearchWrap}>
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.floatingSearchWrap,
+            {
+              bottom:
+                keyboardHeight > 0
+                  ? keyboardHeight + 14
+                  : 90 + insets.bottom,
+            },
+          ]}
+        >
           <View style={styles.floatingSearchBox}>
             <Ionicons name="search-outline" size={20} color={COLORS.muted} />
             <TextInput
@@ -408,7 +448,7 @@ export default function HomeScreen() {
       )}
 
       {/* Glass Bottom Nav */}
-      <View style={styles.bottomNavWrapper}>
+      <View style={[styles.bottomNavWrapper, { paddingBottom: Math.max(insets.bottom - 6, 0) }]}>
         <View style={styles.bottomNav}>
 
           {/* Explore Tab */}
@@ -629,7 +669,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: HORIZONTAL_PADDING,
     paddingTop: 18,
-    paddingBottom: 20,
   },
   grid: {
     flexDirection: 'row',
@@ -742,14 +781,10 @@ const styles = StyleSheet.create({
     marginTop: 6,
     textAlign: 'center',
   },
-  bottomSpace: {
-    height: 120,
-  },
 
   // Floating Search
   floatingSearchWrap: {
     position: 'absolute',
-    bottom: 90,
     left: 24,
     right: 24,
     zIndex: 99,
@@ -763,7 +798,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    gap: 10,
+    gap: 6,
     shadowColor: COLORS.cyan,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -781,11 +816,10 @@ const styles = StyleSheet.create({
   // Glass Bottom Nav
   bottomNavWrapper: {
     position: 'absolute',
-    bottom: 0,
+    bottom: -5,
     left: 0,
     right: 0,
     paddingHorizontal: 55,
-    paddingBottom: 10,
     paddingTop: 10,
   },
   bottomNav: {
@@ -808,7 +842,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
-    paddingVertical: 4,
+    paddingVertical: 2,
     position: 'relative',
   },
   navIconWrap: {
@@ -852,7 +886,7 @@ const styles = StyleSheet.create({
     bottom: -2,
     width: 4,
     height: 4,
-    borderRadius: 2,
+    borderRadius: 5,
     backgroundColor: '#FF4F7B',
   },
 
@@ -860,7 +894,7 @@ const styles = StyleSheet.create({
   navSearchBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 1,
+    marginBottom: 0,
   },
   searchCircle: {
     width: 58,

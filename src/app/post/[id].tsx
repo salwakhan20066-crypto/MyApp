@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Dimensions, Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { POSTS, type Post } from '../../constants/posts';
 
 const COLORS = {
@@ -33,6 +33,10 @@ const BRAND = {
 };
 
 const PREVIEW_LEN = 180;
+const SCREEN_WIDTH = Dimensions.get('window').width;
+// Image card width = screen width minus horizontal padding (18 * 2) and border (1.6 * 2)
+const IMAGE_CARD_WIDTH = SCREEN_WIDTH - 18 * 2 - 1.6 * 2;
+const IMAGE_ASPECT_RATIO = 4 / 5; // width / height -> consistent portrait ratio on every device
 
 export default function PostDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -166,29 +170,29 @@ export default function PostDetailScreen() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
+      {/* Header - fixed outside ScrollView so it never scrolls with content */}
+      {BRAND_MODE === 'center' ? (
+        <View style={[styles.headerBar, styles.headerFixed]}>
+          <TouchableOpacity style={styles.sideBtn} onPress={() => router.back()}>
+            <Ionicons name="chevron-back" size={22} color={COLORS.white} />
+          </TouchableOpacity>
+
+          <View style={styles.brandCenterBox}>{renderBrand()}</View>
+
+          {/* Right side placeholder to keep brand perfectly centered */}
+          <View style={styles.sideBtn} />
+        </View>
+      ) : (
+        <View style={[styles.headerInline, styles.headerFixed]}>
+          <TouchableOpacity style={styles.sideBtn} onPress={() => router.back()}>
+            <Ionicons name="chevron-back" size={22} color={COLORS.white} />
+          </TouchableOpacity>
+          <View style={styles.brandInlineBox}>{renderBrand()}</View>
+        </View>
+      )}
+
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        {/* Header */}
-        {BRAND_MODE === 'center' ? (
-          <View style={styles.headerBar}>
-            <TouchableOpacity style={styles.sideBtn} onPress={() => router.back()}>
-              <Ionicons name="chevron-back" size={22} color={COLORS.white} />
-            </TouchableOpacity>
-
-            <View style={styles.brandCenterBox}>{renderBrand()}</View>
-
-            {/* Right side placeholder to keep brand perfectly centered */}
-            <View style={styles.sideBtn} />
-          </View>
-        ) : (
-          <View style={styles.headerInline}>
-            <TouchableOpacity style={styles.sideBtn} onPress={() => router.back()}>
-              <Ionicons name="chevron-back" size={22} color={COLORS.white} />
-            </TouchableOpacity>
-            <View style={styles.brandInlineBox}>{renderBrand()}</View>
-          </View>
-        )}
-
         {/* Image */}
         <View style={styles.imageWrap}>
           <Image source={{ uri: post.image }} style={styles.image} resizeMode="cover" />
@@ -283,13 +287,21 @@ function CircleBrandButton({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  content: { paddingTop: 60, paddingHorizontal: 18, paddingBottom: 40 },
+  content: { paddingTop: 14, paddingHorizontal: 18, paddingBottom: 40 },
+
+  // Fixed header wrapper - sits above ScrollView, respects safe area + status bar
+  headerFixed: {
+    paddingTop: 60,
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+    backgroundColor: COLORS.bg,
+    marginBottom: 0,
+  },
 
   // Header centered mode
   headerBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
   },
   sideBtn: {
     width: 44,
@@ -310,7 +322,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 12,
   },
   brandInlineBox: {
     marginLeft: 8,
@@ -343,7 +354,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.6,
     borderColor: 'rgba(255,255,255,0.22)',
   },
-  image: { width: '100%', height: 470 },
+  image: { width: '100%', aspectRatio: IMAGE_ASPECT_RATIO },
 
   infoBox: { marginTop: 18 },
   badge: {
