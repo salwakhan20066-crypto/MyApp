@@ -17,10 +17,10 @@ import {
 
 const APP_NAME = 'PrompZe';
 
-const PRIVACY_URL = 'https://your-site.com/privacy';
-const TERMS_URL = 'https://your-site.com/terms';
-const APP_STORE_ID = '1234567890';
-const PLAY_PACKAGE = 'com.yourcompany.prompze';
+const PRIVACY_URL = 'https://prompze.zeeeditor.com/privacy.html';
+const TERMS_URL = 'https://prompze.zeeeditor.com/terms.html';
+const APP_STORE_ID = '1234567890'; // iOS publish karte waqt App Store Connect se milega
+const PLAY_PACKAGE = 'com.prompze.app'; // humara confirmed package
 
 const COLORS = {
   bg: '#0d0d0d',
@@ -126,14 +126,6 @@ export default function AboutScreen() {
               style={{ paddingRight: 16 }}
             >
               <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-            </TouchableOpacity>
-          ),
-          headerRight: () => (
-            <TouchableOpacity
-              onPress={() => router.push('/settings')}
-              style={{ paddingLeft: 16 }}
-            >
-              <Ionicons name="settings-outline" size={24} color="#FFFFFF" />
             </TouchableOpacity>
           ),
         }}

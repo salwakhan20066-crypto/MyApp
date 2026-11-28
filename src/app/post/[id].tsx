@@ -7,9 +7,21 @@ const ICONS = {
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { doc, getDoc } from 'firebase/firestore';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { POSTS, type Post } from '../../constants/posts';
+import {
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  Image,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { db } from '../../config/firebase';
 
 const COLORS = {
   bg: '#05060A',
@@ -38,10 +50,22 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 const IMAGE_CARD_WIDTH = SCREEN_WIDTH - 18 * 2 - 1.6 * 2;
 const IMAGE_ASPECT_RATIO = 4 / 5; // width / height -> consistent portrait ratio on every device
 
+// Type matching Firestore post documents
+type Post = {
+  id: string;
+  title: string;
+  category: string;
+  badge?: string;
+  image: string;
+  prompt?: string;
+};
+
 export default function PostDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  const post = POSTS.find((p) => p.id === String(id));
+
+  const [post, setPost] = useState<Post | null>(null);
+  const [loading, setLoading] = useState(true);
 
   // Prompt states
   const [fullPrompt, setFullPrompt] = useState('');
@@ -69,6 +93,51 @@ export default function PostDetailScreen() {
     ]).start();
   };
 
+  // Fetch post from Firestore by document id
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchPost = async () => {
+      try {
+        setLoading(true);
+        const postId = String(id);
+        const docRef = doc(db, 'posts', postId);
+        const snap = await getDoc(docRef);
+
+        if (!isMounted) return;
+
+        if (snap.exists()) {
+          const data = snap.data();
+          setPost({
+            id: snap.id,
+            title: data.title ?? '',
+            category: data.category ?? '',
+            badge: data.badge ?? '',
+            image: data.image ?? '',
+            prompt: data.prompt ?? '',
+          });
+        } else {
+          setPost(null);
+        }
+      } catch (e) {
+        console.warn('Failed to fetch post', e);
+        if (isMounted) setPost(null);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    if (id) {
+      fetchPost();
+    } else {
+      setLoading(false);
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
   useEffect(() => {
     return () => {
       if (typingTimer.current !== null) {
@@ -77,6 +146,14 @@ export default function PostDetailScreen() {
       }
     };
   }, []);
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { alignItems: 'center', justifyContent: 'center' }]}>
+        <ActivityIndicator size="large" color={COLORS.cyan} />
+      </View>
+    );
+  }
 
   if (!post) {
     return (
@@ -90,6 +167,10 @@ export default function PostDetailScreen() {
   }
 
   const buildPrompt = (p: Post) => {
+    // Agar Firestore mein already prompt field saved hai to wahi use karo
+    if (p.prompt && p.prompt.trim().length > 0) {
+      return p.prompt;
+    }
     return [
       `Title: ${p.title}`,
       `Category: ${p.category}${p.badge ? ` | Badge: ${p.badge}` : ''}`,
